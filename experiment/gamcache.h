@@ -26,6 +26,21 @@ class GAMcache {
     // invalidation table  -- for now, a vector where index matches key 
     remus::rdma_ptr<InvTable> invtab; 
     std::unordered_map<uint64_t, remus::rdma_ptr<InvTable>> invmap;
+
+    // to localize invbit access
+    uint64_t read_invbit(remus::rdma_ptr<uint64_t> p, CT &ct) {
+        if (thisID == p.id()) {
+            return __atomic_load_n(reinterpret_cast<uint64_t*>(p.address()), __ATOMIC_ACQUIRE); 
+        }
+        return ct->Read(p); 
+    }
+    void clear_invbit(remus::rdma_ptr<uint64_t> p, CT &ct) {
+        if (thisID == p.id()) {
+            __atomic_store_n(reinterpret_cast<uint64_t*>(p.address()), (uint64_t)0, __ATOMIC_RELEASE); 
+        } else {
+            ct->Write(p, (uint64_t)0); 
+        }
+    }
     
     // backoff for acquire 
     static inline void pause_ns(uint64_t ns) {
@@ -98,6 +113,13 @@ public:
         remus::rdma_ptr<uint64_t> invbitptr (invtab.raw() + offsetof(InvTable, invbits) + key*sizeof(uint64_t));
 
         // check if entry exists in bucket
+        auto itr = buc.entries.find(key); 
+        if (itr != buc.entries.end() && itr->second.flag != INVALID && read_invbit(invbitptr, ct) == 0) {
+            uint64_t v = itr->second.data[0]; 
+            return v; 
+        }
+
+        /*
         auto itr = buc.entries.find(key);
         if (itr != buc.entries.end()) {
             if (itr->second.flag != INVALID) {
@@ -118,6 +140,7 @@ public:
                 }
             }
         }
+        */
 
         // otherwise, not cached or invalid:
 
@@ -138,6 +161,8 @@ public:
         bool cached = (itr2 != buc.entries.end()); 
 
         // check if another thread refilled 
+
+        /*
         uint64_t invbit; 
         if (thisID == invbitptr.id()) {
             auto *localptr = reinterpret_cast<uint64_t*>(invbitptr.address()); 
@@ -149,6 +174,12 @@ public:
         }
         if (cached && itr2->second.flag != INVALID && invbit == 0) {
             return itr2->second.data[0]; 
+        }
+        */
+
+        if (cached && itr2->second.flag != INVALID && read_invbit(invbitptr, ct) == 0) {
+            uint64_t v = itr2->second.data[0]; 
+            return v; 
         }
 
         // if cached -- use cached data ptr (never modified) 
@@ -177,7 +208,7 @@ public:
         }
 
         // need to update slist of DirEntry (if was invalidated or never cached before)
-        if ((invbit == 1 || itr2 == buc.entries.end()) && found == false) {
+        if (found == false) {
             // update the slist_cnt and slist, then write it to dataptr at once 
             if (data.slist_cnt < NUM_NODES) {
                 data.slist[data.slist_cnt] = thisID; 
@@ -212,6 +243,8 @@ public:
 
         // clear invibt 
         if (cached) {
+            clear_invbit(invbitptr, ct); 
+            /*
             // ct->Write(invbitptr, (uint64_t)0); 
             if (thisID == invbitptr.id()) {
                 auto *localptr = reinterpret_cast<uint64_t*>(invbitptr.address()); 
@@ -221,6 +254,7 @@ public:
                 ct->Write(invbitptr, (uint64_t)0);
                 // uint64_t invbit = ct->CompareAndSwap(invbitptr, (uint64_t)1, (uint64_t)0);
             }
+            */
         }
 
         release(lockptr, ct); 
