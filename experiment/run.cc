@@ -224,16 +224,17 @@ int main (int argc, char **argv) {
                     thread_local std::mt19937 gen(std::random_device{}());
 
                     // running four times, discarding first run for cache warmpup (to simulate gam benchmarking)
-                    for (int z = 0; z < 4; z++) {
+                    for (int z = 0; z < 5; z++) {
 
                         // get starting time before thread does any work 
                         ct->arrive_control_barrier(total_threads);
 
                         // call workload 
                         // workload(ct, id, cache, dist, dist2, gen);
-                        // workload_latency(ct, id, cache, dist, dist2, gen); 
+                        workload_latency(ct, id, cache, dist, dist2, gen); 
                         // microbenchmark1(ct, id, cache, dist, dist2, gen);
                         // microbenchmark2(ct, id, cache, dist, dist2, gen);
+                        // microbenchmark3(ct, id, i, cache, dist, dist2, gen); 
                         
 
                         ct->arrive_control_barrier(total_threads);

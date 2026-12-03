@@ -73,7 +73,9 @@ void workload_latency(auto ct, uint64_t id, auto cache, std::uniform_int_distrib
 void microbenchmark1(auto ct, uint64_t id, auto cache, std::uniform_int_distribution<> dist, std::uniform_int_distribution<> dist2, std::mt19937 gen) {
     // one node, one thread, 100'000 ops of LOCAL reads and writes
 
-    std::cout << "using params id " << id << ", " << dist(gen) << " and " << dist2(gen) << std::endl; 
+    if (id == 1000 && dist(gen) == -1 && dist2(gen) == 1) {
+        std::cout << std::endl; 
+    } 
 
     std::chrono::microseconds time_read = {};
 
@@ -111,7 +113,9 @@ void microbenchmark1(auto ct, uint64_t id, auto cache, std::uniform_int_distribu
 void microbenchmark2(auto ct, uint64_t id, auto cache, std::uniform_int_distribution<> dist, std::uniform_int_distribution<> dist2, std::mt19937 gen) {
     // one node, one thread, 100'000 ops of REMOTE reads and writes
 
-    std::cout << "using params id " << id << ", " << dist(gen) << " and " << dist2(gen) << std::endl; 
+    if (id == 1000 && dist(gen) == -1 && dist2(gen) == 1) {
+        std::cout << std::endl; 
+    }
 
     std::chrono::microseconds time_read = {};
 
@@ -148,4 +152,87 @@ void microbenchmark2(auto ct, uint64_t id, auto cache, std::uniform_int_distribu
 
     std::cout << "read latency:  " << read_latency << std::endl; 
     std::cout << "write latency: " << write_latency << std::endl; 
+}
+
+void microbenchmark3(auto ct, uint64_t id, uint64_t i, auto cache, std::uniform_int_distribution<> dist, std::uniform_int_distribution<> dist2, std::mt19937 gen) {
+    // correctness test across two threads on one node 
+
+    if (id == 1000 && dist(gen) == -1 && dist2(gen) == 1) {
+        std::cout << std::endl; 
+    }
+
+    std::chrono::microseconds time_read = {};
+    std::chrono::microseconds time_write = {};  
+
+    uint64_t v; 
+
+    if (i == 0) {
+        auto s = std::chrono::high_resolution_clock::now(); 
+        v = cache->read(10, ct); 
+        auto e = std::chrono::high_resolution_clock::now(); 
+        time_read += std::chrono::duration_cast<std::chrono::microseconds>(e - s); 
+        std::cout << "t0 read " << v << std::endl; 
+    } else if (i == 1) {
+        auto s = std::chrono::high_resolution_clock::now(); 
+        v = cache->read(10, ct); 
+        auto e = std::chrono::high_resolution_clock::now(); 
+        time_read += std::chrono::duration_cast<std::chrono::microseconds>(e - s);
+        std::cout << "t1 read " << v << std::endl; 
+    }
+
+    ct->arrive_control_barrier(2);
+
+    if (i == 0) {
+        auto s = std::chrono::high_resolution_clock::now(); 
+        v = cache->read(10, ct); 
+        auto e = std::chrono::high_resolution_clock::now(); 
+        time_read += std::chrono::duration_cast<std::chrono::microseconds>(e - s); 
+        std::cout << "t0 read " << v << std::endl; 
+    } else if (i) {
+        auto s = std::chrono::high_resolution_clock::now(); 
+        cache->write(10, 20, ct); 
+        auto e = std::chrono::high_resolution_clock::now(); 
+        time_write += std::chrono::duration_cast<std::chrono::microseconds>(e - s);
+        std::cout << "t1 wrote 20" << std::endl; 
+    }
+
+    ct->arrive_control_barrier(2);
+
+    if (i == 0) {
+        auto s = std::chrono::high_resolution_clock::now(); 
+        cache->write(10, 25, ct); 
+        auto e = std::chrono::high_resolution_clock::now(); 
+        time_write += std::chrono::duration_cast<std::chrono::microseconds>(e - s); 
+        std::cout << "t0 wrote 25" << std::endl; 
+    } else if (i == 1) {
+        auto s = std::chrono::high_resolution_clock::now(); 
+        v = cache->read(10, ct); 
+        auto e = std::chrono::high_resolution_clock::now(); 
+        time_read += std::chrono::duration_cast<std::chrono::microseconds>(e - s);
+        std::cout << "t1 read " << v << std::endl; 
+    }
+
+    ct->arrive_control_barrier(2);
+
+    if (i == 0) {
+        auto s = std::chrono::high_resolution_clock::now(); 
+        v = cache->read(10, ct); 
+        auto e = std::chrono::high_resolution_clock::now(); 
+        time_read += std::chrono::duration_cast<std::chrono::microseconds>(e - s); 
+        std::cout << "t0 read " << v << std::endl; 
+    } else if (i == 1) {
+        auto s = std::chrono::high_resolution_clock::now(); 
+        v = cache->read(10, ct); 
+        auto e = std::chrono::high_resolution_clock::now(); 
+        time_read += std::chrono::duration_cast<std::chrono::microseconds>(e - s);
+        std::cout << "t1 read " << v << std::endl; 
+    }
+
+    ct->arrive_control_barrier(2);
+
+    std::chrono::microseconds read_latency = time_read / 3;
+    std::chrono::microseconds write_latency = time_write; 
+
+    std::cout << "t" << i << " read latency: " << read_latency << std::endl; 
+    std::cout << "t" << i << " write latency: " << write_latency << std::endl; 
 }
