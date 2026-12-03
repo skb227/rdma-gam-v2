@@ -7,7 +7,7 @@
 #include <remus/remus.h>
 
 
-using CT = std::shared_ptr<remus::ComputeThread>; 
+using CT = std::shared_ptr<remus::SimpleAsyncComputeThread>; 
 
 
 // constants

@@ -69,10 +69,10 @@ int main (int argc, char **argv) {
     // if compute node, create threads and run experiment 
     if (id >= c0 && id <= cn) { 
         // create ComputeThread contexts
-        std::vector<std::shared_ptr<remus::ComputeThread>> compute_threads; 
+        std::vector<std::shared_ptr<remus::SimpleAsyncComputeThread>> compute_threads; 
         uint64_t total_threads = (cn - c0 + 1) * args->uget(remus::CN_THREADS); 
         for (uint64_t i = 0; i < args->uget(remus::CN_THREADS); ++i) {
-            compute_threads.push_back(std::make_shared<remus::ComputeThread>(id, compute_node, args)); 
+            compute_threads.push_back(std::make_shared<remus::SimpleAsyncComputeThread>(id, compute_node, args)); 
         }
 
         // to get thread 0 on cn0, to create the directory 
