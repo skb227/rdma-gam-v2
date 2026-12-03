@@ -25,18 +25,34 @@ class GAMcache {
 
     // invalidation table  -- for now, a vector where index matches key 
     remus::rdma_ptr<InvTable> invtab; 
-    std::unordered_map<uint64_t, remus::rdma_ptr<InvTable>> invmap; 
+    std::unordered_map<uint64_t, remus::rdma_ptr<InvTable>> invmap;
+    
+    // backoff for acquire 
+    static inline void pause_ns(uint64_t ns) {
+        auto end = std::chrono::steady_clock::now() + std::chrono::nanoseconds(ns);
+        while (std::chrono::steady_clock::now() < end) {
+            __builtin_ia32_pause(); 
+        }
+    }
 
     // acquire lock on data entry 
     remus::rdma_ptr<uint64_t> acquire(remus::rdma_ptr<DataEntry> dataentry, CT &ct) {      //, std::atomic<uint64_t> &cas_fails) {
         // build lock ptr 
         remus::rdma_ptr<uint64_t> lockptr(dataentry.raw() + offsetof(DataEntry, lock)); 
+
+        // for backoff 
+        thread_local std::mt19937_64 rng{std::random_device{}()};
+        uint64_t delay = BACKOFF_MIN_NS; 
+
         while (true) {  // loop to keep trying (spin lock) 
             //if (lockptr.compare_exchange_weak(0, 1, ct)) {        // ~ equivalent to tas
             
             if (ct->CompareAndSwap(lockptr, (uint64_t)0, (uint64_t)1)) { 
                 break;
             }
+
+            pause_ns(delay + rng() % delay); 
+            delay = std::min<uint64_t>(delay * 2, BACKOFF_MAX_NS);
 
             // to always make cas true: 
             // break;

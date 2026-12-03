@@ -18,6 +18,10 @@ static constexpr uint64_t CACHE_SIZE = ENTRIES;
 // static constexpr uint64_t NUM_QUEUES = 4; 
 static constexpr uint64_t NUM_NODES = 8; 
 
+// acquire backoff constants
+static constexpr uint64_t BACKOFF_MIN_NS = 500; 
+static constexpr uint64_t BACKOFF_MAX_NS = 16000; 
+
 // possible states 
 enum State {
     UNSHARED,
